@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="RoomIndex v0.1 — Static spatial indexing dashboard. 7 rooms × 8 rows × 21 seats = 1,176 locations.">
-  <title>RoomIndex v0.1</title>
+  <meta name="description" content="RoomIndex v0.1.1 — Static spatial indexing dashboard. 7 rooms × 8 rows × 21 seats = 1,176 locations.">
+  <title>RoomIndex v0.1.1</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>▦</text></svg>">
 </head>
 <body>
   <header class="app-header">
-    <h1>RoomIndex <span class="version">v0.1</span></h1>
+    <h1>RoomIndex <span class="version">v0.1.1</span></h1>
     <div class="counters" aria-live="polite">
       <span class="counter">Total <strong id="counter-total">1176</strong></span>
       <span class="counter">Available <strong id="counter-available">1176</strong></span>
@@ -30,7 +30,7 @@
 
       <div class="nav-group" id="room-nav" role="toolbar" aria-label="Room navigation"></div>
       <div class="nav-group" id="row-nav" role="toolbar" aria-label="Row navigation"></div>
-      <p id="current-room-label">Room R01 · Row A</p>
+      <p id="current-room-label">Room R01 - Row A</p>
 
       <div id="seat-grid" role="grid" aria-label="Seat grid"></div>
 
@@ -76,7 +76,7 @@
 
   <footer class="app-footer">
     <p>
-      RoomIndex v0.1 · 7 × 8 × 21 = 1,176 locations ·
+      RoomIndex v0.1.1 · 7 × 8 × 21 = 1,176 locations ·
       <a href="https://github.com/TheBabelDragon/RoomIndex">GitHub</a> ·
       <a href="https://thebabeldragon.github.io/RoomIndex/">Live</a>
     </p>
@@ -84,8 +84,13 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- SheetJS for XLSX export -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- SheetJS: local bundle first, CDN fallback -->
+  <script src="lib/xlsx.full.min.js"></script>
+  <script>
+    if (typeof XLSX === 'undefined') {
+      document.write('<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>');
+    }
+  </script>
   <!-- Application modules -->
   <script src="js/index-engine.js"></script>
   <script src="js/registry.js"></script>
