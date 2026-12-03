@@ -1,9 +1,24 @@
 # SheetJS local bundle
 
-Place `xlsx.full.min.js` here for offline / production bundling.
+Production deploys **vendor** `xlsx.full.min.js` during the GitHub Actions Pages build:
 
-Download:
-https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js
+```bash
+curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+```
 
-The app loads `lib/xlsx.full.min.js` first, then falls back to the CDN.
-CI installs `xlsx` via npm for Node regression tests when the local file is absent.
+So the live site at https://thebabeldragon.github.io/RoomIndex/ always serves the local script first.
+
+## Local development
+
+Same command as above, or rely on the CDN fallback in `index.html`.
+
+## Tests
+
+```bash
+# with local file
+node test/xlsx-export.test.js
+
+# or without (npm fallback)
+npm install --no-save xlsx@0.18.5
+node test/xlsx-export.test.js
+```

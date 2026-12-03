@@ -31,8 +31,12 @@ jobs:
             console.log('Index engine validation passed.');
           "
 
-      - name: Install SheetJS for Node tests
-        run: npm install --no-save xlsx@0.18.5
+      - name: Vendor SheetJS browser bundle into lib/
+        run: |
+          mkdir -p lib
+          curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+          wc -c lib/xlsx.full.min.js
+          node -e "const X=require('./lib/xlsx.full.min.js'); if(!X.utils||!X.write) process.exit(1); console.log('SheetJS', X.version);"
 
       - name: XLSX export regression tests
         run: node test/xlsx-export.test.js
