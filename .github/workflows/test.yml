@@ -19,5 +19,7 @@ jobs:
             console.log(JSON.stringify(r, null, 2));
             if (!r.ok) process.exit(1);
           "
+      - name: Install SheetJS for Node tests
+        run: npm install --no-save xlsx@0.18.5
       - name: XLSX export regression
         run: node test/xlsx-export.test.js

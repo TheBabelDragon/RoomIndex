@@ -31,6 +31,9 @@ jobs:
             console.log('Index engine validation passed.');
           "
 
+      - name: Install SheetJS for Node tests
+        run: npm install --no-save xlsx@0.18.5
+
       - name: XLSX export regression tests
         run: node test/xlsx-export.test.js
 
