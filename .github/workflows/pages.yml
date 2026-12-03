@@ -21,11 +21,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
       - name: Validate index engine (Node)
         run: |
           node -e "
@@ -35,6 +30,10 @@ jobs:
             if (!r.ok) { process.exit(1); }
             console.log('Index engine validation passed.');
           "
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
