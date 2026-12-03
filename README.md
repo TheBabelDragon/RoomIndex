@@ -1,4 +1,4 @@
-# RoomIndex v0.1
+# RoomIndex v0.1.1
 
 **Static spatial indexing dashboard** — 7 rooms × 8 lettered rows (A–H) × 21 numbered seats = **1,176 unique locations**.
 
@@ -14,7 +14,7 @@
 - **Import / Export**
   - Versioned JSON (round-trip)
   - Excel-compatible CSV
-  - Real `.xlsx` workbook (SheetJS) with four worksheets:
+  - Real `.xlsx` workbook (SheetJS, **locally bundled**) with four worksheets:
     - Master Index
     - Room Layout
     - Target Registry
@@ -35,13 +35,14 @@
 ## Quick start (local)
 
 ```bash
-# Serve the repository root with any static server
 npx serve .
 # or
 python -m http.server 8080
 ```
 
 Open `http://localhost:8080` (or the port shown).
+
+**Live site:** https://thebabeldragon.github.io/RoomIndex/
 
 ## Canonical index format
 
@@ -76,8 +77,6 @@ Schema version: `1.0`.
 
 ## Development & tests
 
-The index engine is pure and runs under Node:
-
 ```bash
 node -e "
   const eng = require('./js/index-engine.js');
@@ -87,9 +86,22 @@ node -e "
 "
 ```
 
-Expected output includes `ok: true`, `total: 1176`, `unique: 1176`.
+## XLSX verification
 
-Browser self-test runs automatically on page load and reports status under the seat grid.
+Local SheetJS is bundled at `lib/xlsx.full.min.js`. Regression suite:
+
+```bash
+node test/xlsx-export.test.js
+```
+
+The suite builds a workbook, re-opens it, and asserts:
+- four worksheets (Master Index, Room Layout, Target Registry, Export Metadata)
+- 1,176 master records
+- `R03-A07` target assignment survives export
+- status counts and metadata
+- JSON/CSV compatibility
+
+CI runs this suite on every push and pull request.
 
 ## License
 
@@ -97,4 +109,4 @@ MIT — see repository for details.
 
 ---
 
-**RoomIndex v0.1** · TheBabelDragon · https://thebabeldragon.github.io/RoomIndex/
+**RoomIndex v0.1.1** · TheBabelDragon · https://thebabeldragon.github.io/RoomIndex/

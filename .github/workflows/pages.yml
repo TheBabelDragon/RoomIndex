@@ -31,6 +31,9 @@ jobs:
             console.log('Index engine validation passed.');
           "
 
+      - name: XLSX export regression tests
+        run: node test/xlsx-export.test.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         continue-on-error: true
