@@ -1,0 +1,37 @@
+name: Vendor SheetJS once
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/xlsx-export-verification-v0.1.1
+
+      - name: Download SheetJS
+        run: |
+          mkdir -p lib
+          curl -sL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+          wc -c lib/xlsx.full.min.js
+          node -e "const X=require('./lib/xlsx.full.min.js'); if(!X.utils) process.exit(1); console.log('SheetJS', X.version);"
+
+      - name: Run XLSX tests with local bundle
+        run: node test/xlsx-export.test.js
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lib/xlsx.full.min.js
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "fix: vendor SheetJS browser bundle"
+          git push origin HEAD:feat/xlsx-export-verification-v0.1.1

@@ -1,0 +1,2 @@
+# SheetJS xlsx.full.min.js is vendored during CI Pages build
+# See .github/workflows/pages.yml and lib/README.md

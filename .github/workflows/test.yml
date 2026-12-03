@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Index engine validation
+        run: |
+          node -e "
+            const eng = require('./js/index-engine.js');
+            const r = eng.validateIndexEngine();
+            console.log(JSON.stringify(r, null, 2));
+            if (!r.ok) process.exit(1);
+          "
+
+      - name: Vendor SheetJS browser bundle
+        run: |
+          mkdir -p lib
+          curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+          node -e "const X=require('./lib/xlsx.full.min.js'); console.log('SheetJS', X.version);"
+
+      - name: XLSX export regression
+        run: node test/xlsx-export.test.js
