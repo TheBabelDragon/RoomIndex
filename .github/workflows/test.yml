@@ -21,11 +21,17 @@ jobs:
             if (!r.ok) process.exit(1);
           "
 
-      - name: Vendor SheetJS browser bundle
+      - name: Vendor SheetJS browser bundle (pinned + checksum)
         run: |
           mkdir -p lib
-          curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+          SHEETJS_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+          SHEETJS_SHA256="cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
+          curl -fsSL "$SHEETJS_URL" -o lib/xlsx.full.min.js
+          echo "$SHEETJS_SHA256  lib/xlsx.full.min.js" | sha256sum -c -
           node -e "const X=require('./lib/xlsx.full.min.js'); console.log('SheetJS', X.version);"
+
+      - name: Integrity regression
+        run: node test/integrity.test.js
 
       - name: XLSX export regression
         run: node test/xlsx-export.test.js
