@@ -1,69 +1,33 @@
-# Index & Registry Schema — RoomIndex v0.1
+# Index & Registry Schema (v0.2)
 
-## Canonical location ID
+## Location ID
 
 ```
 R{room:02}-{row}{seat:02}
+room \u2208 01..07, row \u2208 A..H, seat \u2208 01..21
 ```
 
-| Component | Range | Format |
-|-----------|-------|--------|
-| room      | 1–7   | two-digit zero-padded (`01`…`07`) |
-| row       | A–H   | single uppercase letter |
-| seat      | 1–21  | two-digit zero-padded (`01`…`21`) |
-
-**Examples**
-
-- First location: `R01-A01`
-- Test location: `R03-A07`
-- Last location: `R07-H21`
+Regex (canonical): `^R(0[1-7])-([A-H])(0[1-9]|1[0-9]|2[01])$`
 
 ## Registry record
 
-Schema version: **1.0**
-
-```typescript
-interface PlacementRecord {
-  locationId: string;   // immutable, matches key
-  target: string;       // free-form target identifier
-  description: string;  // placement description
-  notes: string;        // free-form notes
-  status: 'AVAILABLE' | 'MARKED' | 'RESERVED' | 'OCCUPIED';
-  createdAt: string;    // ISO-8601
-  updatedAt: string;    // ISO-8601
-}
-```
-
-### Status semantics
-
-| Status     | Meaning |
-|------------|---------|
-| AVAILABLE  | Empty / unassigned (default) |
-| MARKED     | Explicitly marked with a target |
-| RESERVED   | Soft hold |
-| OCCUPIED   | Confirmed occupancy |
-
-## Versioned JSON export format
-
 ```json
 {
-  "schemaVersion": "1.0",
-  "exportedAt": "2026-12-03T21:00:00.000Z",
-  "totalLocations": 1176,
-  "locations": {
-    "R03-A07": {
-      "locationId": "R03-A07",
-      "target": "TARGET-001",
-      "description": "…",
-      "notes": "…",
-      "status": "MARKED",
-      "createdAt": "…",
-      "updatedAt": "…"
-    }
-  }
+  "locationId": "R03-A07",
+  "target": "TARGET-001",
+  "description": "Primary sensor node",
+  "notes": "Calibrated 2026-01",
+  "status": "MARKED",
+  "createdAt": "2026-01-15T12:00:00.000Z",
+  "updatedAt": "2026-01-15T14:30:00.000Z"
 }
 ```
 
-- Keys of `locations` are the canonical location IDs.
-- Each record’s `locationId` must equal its key.
-- Import rejects unknown IDs, duplicate keys, and schema-invalid records.
+`schemaVersion`: `"1.0"`
+
+## Status enum
+
+`AVAILABLE` | `MARKED` | `RESERVED` | `OCCUPIED`
+
+- **Unmark** -> `AVAILABLE` without clearing text fields
+- **Clear fields** -> empty target/description/notes + `AVAILABLE`

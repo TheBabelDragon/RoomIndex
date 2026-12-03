@@ -1,24 +1,14 @@
 # SheetJS local bundle
 
-Production deploys **vendor** `xlsx.full.min.js` during the GitHub Actions Pages build:
+CI vendors a **pinned** browser build into this directory before Pages deploy and tests:
+
+- Version: **0.20.3**
+- URL: `https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js`
+- SHA-256: `cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41`
 
 ```bash
 curl -fsSL "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" -o lib/xlsx.full.min.js
+echo "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41  lib/xlsx.full.min.js" | sha256sum -c -
 ```
 
-So the live site at https://thebabeldragon.github.io/RoomIndex/ always serves the local script first.
-
-## Local development
-
-Same command as above, or rely on the CDN fallback in `index.html`.
-
-## Tests
-
-```bash
-# with local file
-node test/xlsx-export.test.js
-
-# or without (npm fallback)
-npm install --no-save xlsx@0.18.5
-node test/xlsx-export.test.js
-```
+The app prefers `lib/xlsx.full.min.js` when present.
