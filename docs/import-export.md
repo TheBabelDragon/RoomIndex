@@ -1,4 +1,4 @@
-# Import / Export — RoomIndex v0.1
+# Import / Export — RoomIndex v0.1.1
 
 ## JSON
 
@@ -25,7 +25,7 @@
 ## XLSX (real Excel workbook)
 
 - Button: **Export XLSX**
-- Uses SheetJS.
+- Uses the **locally bundled** SheetJS library (`lib/xlsx.full.min.js`), with CDN fallback.
 - Worksheets: **Master Index**, **Room Layout**, **Target Registry**, **Export Metadata**.
 - Frozen headers and auto-filters on applicable sheets.
 

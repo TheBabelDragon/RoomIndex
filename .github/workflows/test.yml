@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Index engine validation
+        run: |
+          node -e "
+            const eng = require('./js/index-engine.js');
+            const r = eng.validateIndexEngine();
+            console.log(JSON.stringify(r, null, 2));
+            if (!r.ok) process.exit(1);
+          "
+      - name: XLSX export regression
+        run: node test/xlsx-export.test.js
