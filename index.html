@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RoomIndex v0.1 — Static spatial indexing dashboard. 7 rooms × 8 rows × 21 seats = 1,176 locations.">
+  <title>RoomIndex v0.1</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>▦</text></svg>">
+</head>
+<body>
+  <header class="app-header">
+    <h1>RoomIndex <span class="version">v0.1</span></h1>
+    <div class="counters" aria-live="polite">
+      <span class="counter">Total <strong id="counter-total">1176</strong></span>
+      <span class="counter">Available <strong id="counter-available">1176</strong></span>
+      <span class="counter">Marked <strong id="counter-marked">0</strong></span>
+      <span class="counter">Reserved <strong id="counter-reserved">0</strong></span>
+      <span class="counter">Occupied <strong id="counter-occupied">0</strong></span>
+    </div>
+  </header>
+
+  <div class="warning-banner" id="persistence-warning" role="status">
+    Browser-local persistence (IndexedDB) is not shared multi-user storage. Data stays on this device only.
+  </div>
+
+  <main class="main">
+    <section class="panel" aria-labelledby="grid-heading">
+      <h2 id="grid-heading">Spatial Grid</h2>
+
+      <div class="nav-group" id="room-nav" role="toolbar" aria-label="Room navigation"></div>
+      <div class="nav-group" id="row-nav" role="toolbar" aria-label="Row navigation"></div>
+      <p id="current-room-label">Room R01 · Row A</p>
+
+      <div id="seat-grid" role="grid" aria-label="Seat grid"></div>
+
+      <div id="self-test-status" class="self-test" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel" aria-labelledby="detail-heading">
+      <h2 id="detail-heading">Location Detail</h2>
+      <div id="detail-panel">
+        <p class="muted">Select a seat to view or edit placement details.</p>
+      </div>
+
+      <div class="tools-section">
+        <h3>Search & Filter</h3>
+        <label class="sr-only" for="search-input">Search by target</label>
+        <input type="search" id="search-input" placeholder="Search target identifier…" autocomplete="off">
+        <label class="sr-only" for="status-filter">Filter by status</label>
+        <select id="status-filter">
+          <option value="ALL">All statuses</option>
+          <option value="AVAILABLE">AVAILABLE</option>
+          <option value="MARKED">MARKED</option>
+          <option value="RESERVED">RESERVED</option>
+          <option value="OCCUPIED">OCCUPIED</option>
+        </select>
+        <div id="search-results"></div>
+      </div>
+
+      <div class="tools-section">
+        <h3>Import / Export</h3>
+        <div class="tool-row">
+          <button type="button" class="btn" id="btn-export-json">Export JSON</button>
+          <button type="button" class="btn" id="btn-export-csv">Export CSV</button>
+          <button type="button" class="btn primary" id="btn-export-xlsx">Export XLSX</button>
+        </div>
+        <div class="tool-row">
+          <button type="button" class="btn" id="btn-import-json">Import JSON</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+          <button type="button" class="btn danger" id="btn-clear-storage">Reset Local Data</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="app-footer">
+    <p>
+      RoomIndex v0.1 · 7 × 8 × 21 = 1,176 locations ·
+      <a href="https://github.com/TheBabelDragon/RoomIndex">GitHub</a> ·
+      <a href="https://thebabeldragon.github.io/RoomIndex/">Live</a>
+    </p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- SheetJS for XLSX export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Application modules -->
+  <script src="js/index-engine.js"></script>
+  <script src="js/registry.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
