@@ -1,100 +1,144 @@
 /**
- * RoomIndex v0.1 — IndexedDB Persistence
+ * RoomIndex v0.2 — IndexedDB Persistence
  * Browser-local only. Not shared multi-user storage.
+ * Export JSON/CSV/XLSX for backups.
  */
 
 const DB_NAME = 'RoomIndexDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'registry';
 const META_KEY = 'meta';
 
 function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => resolve(req.result);
-    req.onupgradeneeded = (event) => {
-      const db = event.target.result;
+  return new Promise(function (resolve, reject) {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is not available in this environment'));
+      return;
+    }
+    var req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onerror = function () {
+      reject(req.error || new Error('Failed to open IndexedDB'));
+    };
+    req.onsuccess = function () {
+      resolve(req.result);
+    };
+    req.onupgradeneeded = function (event) {
+      var db = event.target.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'key' });
       }
     };
+    req.onblocked = function () {
+      console.warn('RoomIndexDB open blocked — close other tabs using RoomIndex');
+    };
   });
 }
 
-/**
- * Save the full registry snapshot.
- * @param {object} jsonData - from registry.toJSON()
- */
 async function saveRegistry(jsonData) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    store.put({ key: 'snapshot', data: jsonData, savedAt: new Date().toISOString() });
-    store.put({
-      key: META_KEY,
-      schemaVersion: jsonData.schemaVersion,
-      savedAt: new Date().toISOString(),
-      totalLocations: jsonData.totalLocations
-    });
-    tx.oncomplete = () => {
-      db.close();
+  var db = await openDB();
+  return new Promise(function (resolve, reject) {
+    var finished = false;
+    function fail(err) {
+      if (finished) return;
+      finished = true;
+      try { db.close(); } catch (e) { /* ignore */ }
+      reject(err || new Error('IndexedDB write failed'));
+    }
+    function ok() {
+      if (finished) return;
+      finished = true;
+      try { db.close(); } catch (e) { /* ignore */ }
       resolve(true);
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
+    }
+    try {
+      var tx = db.transaction(STORE_NAME, 'readwrite');
+      var store = tx.objectStore(STORE_NAME);
+      store.put({ key: 'snapshot', data: jsonData, savedAt: new Date().toISOString() });
+      store.put({
+        key: META_KEY,
+        schemaVersion: jsonData.schemaVersion,
+        savedAt: new Date().toISOString(),
+        totalLocations: jsonData.totalLocations
+      });
+      tx.oncomplete = function () { ok(); };
+      tx.onerror = function () { fail(tx.error); };
+      tx.onabort = function () { fail(tx.error || new Error('IndexedDB transaction aborted')); };
+    } catch (e) {
+      fail(e);
+    }
   });
 }
 
-/**
- * Load the registry snapshot.
- * @returns {object|null}
- */
 async function loadRegistry() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.get('snapshot');
-    req.onsuccess = () => {
-      db.close();
-      const result = req.result;
-      resolve(result ? result.data : null);
-    };
-    req.onerror = () => {
-      db.close();
-      reject(req.error);
-    };
+  var db = await openDB();
+  return new Promise(function (resolve, reject) {
+    var finished = false;
+    function fail(err) {
+      if (finished) return;
+      finished = true;
+      try { db.close(); } catch (e) { /* ignore */ }
+      reject(err || new Error('IndexedDB read failed'));
+    }
+    try {
+      var tx = db.transaction(STORE_NAME, 'readonly');
+      var store = tx.objectStore(STORE_NAME);
+      var req = store.get('snapshot');
+      req.onsuccess = function () {
+        finished = true;
+        try { db.close(); } catch (e) { /* ignore */ }
+        var result = req.result;
+        resolve(result && result.data ? result.data : null);
+      };
+      req.onerror = function () { fail(req.error); };
+      tx.onabort = function () { fail(tx.error || new Error('IndexedDB read aborted')); };
+    } catch (e) {
+      fail(e);
+    }
   });
 }
 
-/**
- * Clear all persisted data.
- */
 async function clearStorage() {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).clear();
-    tx.oncomplete = () => {
-      db.close();
-      resolve(true);
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
+  var db = await openDB();
+  return new Promise(function (resolve, reject) {
+    var finished = false;
+    function fail(err) {
+      if (finished) return;
+      finished = true;
+      try { db.close(); } catch (e) { /* ignore */ }
+      reject(err || new Error('IndexedDB clear failed'));
+    }
+    try {
+      var tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = function () {
+        finished = true;
+        try { db.close(); } catch (e) { /* ignore */ }
+        resolve(true);
+      };
+      tx.onerror = function () { fail(tx.error); };
+      tx.onabort = function () { fail(tx.error || new Error('IndexedDB clear aborted')); };
+    } catch (e) {
+      fail(e);
+    }
   });
 }
 
 if (typeof window !== 'undefined') {
   window.RoomIndexStorage = {
-    saveRegistry,
-    loadRegistry,
-    clearStorage,
-    DB_NAME
+    saveRegistry: saveRegistry,
+    loadRegistry: loadRegistry,
+    clearStorage: clearStorage,
+    DB_NAME: DB_NAME,
+    DB_VERSION: DB_VERSION
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    DB_NAME: DB_NAME,
+    DB_VERSION: DB_VERSION,
+    saveRegistry: saveRegistry,
+    loadRegistry: loadRegistry,
+    clearStorage: clearStorage
   };
 }
