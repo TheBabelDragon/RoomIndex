@@ -1,10 +1,24 @@
 /**
- * RoomIndex v0.1 — Placement Registry
+ * RoomIndex v0.2 — Placement Registry
  * Schema version 1.0
+ *
+ * Status rules:
+ * - AVAILABLE: no placement required; target/description/notes may still hold prior data
+ * - MARKED: placement noted; target recommended but optional
+ * - RESERVED: held for a target; target recommended
+ * - OCCUPIED: in use; target recommended
+ *
+ * Unmark: sets status to AVAILABLE only. Does NOT clear target/description/notes.
+ * Clear fields: use clearPlacementFields() (destructive) with UI confirmation.
+ *
+ * Import modes:
+ * - merge (default): update imported IDs; preserve records absent from the file
+ * - replace: rebuild from import + empty shells for missing expected IDs (UI must confirm)
  */
 
 const SCHEMA_VERSION = '1.0';
 const STATUSES = ['AVAILABLE', 'MARKED', 'RESERVED', 'OCCUPIED'];
+const LOCATION_ID_RE = /^R(0[1-7])-([A-H])(0[1-9]|1[0-9]|2[01])$/;
 
 function createEmptyRecord(locationId) {
   const now = new Date().toISOString();
@@ -24,16 +38,38 @@ function validateRecord(rec) {
   if (!rec || typeof rec !== 'object') {
     return { ok: false, errors: ['Record is not an object'] };
   }
-  if (typeof rec.locationId !== 'string' || !/^R\d{2}-[A-H]\d{2}$/.test(rec.locationId)) {
+  if (typeof rec.locationId !== 'string' || !LOCATION_ID_RE.test(rec.locationId)) {
     errors.push('Invalid or missing locationId');
   }
   if (typeof rec.target !== 'string') errors.push('target must be a string');
   if (typeof rec.description !== 'string') errors.push('description must be a string');
   if (typeof rec.notes !== 'string') errors.push('notes must be a string');
-  if (!STATUSES.includes(rec.status)) errors.push(`Invalid status: ${rec.status}`);
+  if (!STATUSES.includes(rec.status)) errors.push('Invalid status: ' + rec.status);
   if (typeof rec.createdAt !== 'string') errors.push('createdAt must be ISO string');
   if (typeof rec.updatedAt !== 'string') errors.push('updatedAt must be ISO string');
   return { ok: errors.length === 0, errors };
+}
+
+function isValidLocationId(id) {
+  return typeof id === 'string' && LOCATION_ID_RE.test(id);
+}
+
+function normalizeImportedRecord(id, rec) {
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) {
+    return { ok: false, errors: ['Record must be a plain object'] };
+  }
+  const fixed = {
+    locationId: id,
+    target: typeof rec.target === 'string' ? rec.target : '',
+    description: typeof rec.description === 'string' ? rec.description : '',
+    notes: typeof rec.notes === 'string' ? rec.notes : '',
+    status: rec.status,
+    createdAt: typeof rec.createdAt === 'string' ? rec.createdAt : new Date().toISOString(),
+    updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : new Date().toISOString()
+  };
+  const v = validateRecord(fixed);
+  if (!v.ok) return { ok: false, errors: v.errors, record: null };
+  return { ok: true, errors: [], record: fixed };
 }
 
 class PlacementRegistry {
@@ -55,6 +91,9 @@ class PlacementRegistry {
   }
 
   update(locationId, patch) {
+    if (!isValidLocationId(locationId)) {
+      throw new Error('Invalid locationId: ' + locationId);
+    }
     let rec = this.records.get(locationId);
     if (!rec) {
       rec = createEmptyRecord(locationId);
@@ -74,16 +113,21 @@ class PlacementRegistry {
     return next;
   }
 
-  mark(locationId, target, description = '', notes = '') {
+  mark(locationId, target, description, notes) {
+    const rec = this.records.get(locationId);
     return this.update(locationId, {
-      target: target || '',
-      description,
-      notes,
+      target: target != null ? target : (rec ? rec.target : ''),
+      description: description != null ? description : (rec ? rec.description : ''),
+      notes: notes != null ? notes : (rec ? rec.notes : ''),
       status: 'MARKED'
     });
   }
 
   unmark(locationId) {
+    return this.update(locationId, { status: 'AVAILABLE' });
+  }
+
+  clearPlacementFields(locationId) {
     return this.update(locationId, {
       target: '',
       description: '',
@@ -93,7 +137,7 @@ class PlacementRegistry {
   }
 
   setStatus(locationId, status) {
-    if (!STATUSES.includes(status)) throw new Error('Invalid status');
+    if (!STATUSES.includes(status)) throw new Error('Invalid status: ' + status);
     return this.update(locationId, { status });
   }
 
@@ -142,47 +186,81 @@ class PlacementRegistry {
     };
   }
 
-  loadFromJSON(data, expectedIds = null) {
+  validateImport(data, expectedIds) {
+    const errors = [];
     if (!data || typeof data !== 'object') {
-      throw new Error('Import data is not an object');
-    }
-    if (data.schemaVersion && data.schemaVersion !== SCHEMA_VERSION) {
-      console.warn(`Schema version mismatch: ${data.schemaVersion} vs ${SCHEMA_VERSION}`);
+      return { ok: false, errors: ['Import data is not an object'], records: new Map() };
     }
     const locations = data.locations;
-    if (!locations || typeof locations !== 'object') {
-      throw new Error('Missing or invalid "locations" object');
+    if (!locations || typeof locations !== 'object' || Array.isArray(locations)) {
+      return { ok: false, errors: ['Missing or invalid "locations" object'], records: new Map() };
     }
-
     const seen = new Set();
-    const newMap = new Map();
-
-    for (const [id, rec] of Object.entries(locations)) {
+    const parsed = new Map();
+    const expectedSet = expectedIds ? new Set(expectedIds) : null;
+    for (const id of Object.keys(locations)) {
       if (seen.has(id)) {
-        throw new Error(`Duplicate location ID in import: ${id}`);
+        errors.push('Duplicate location ID in import: ' + id);
+        continue;
       }
       seen.add(id);
-      const fixed = { ...rec, locationId: id };
-      const v = validateRecord(fixed);
-      if (!v.ok) {
-        throw new Error(`Invalid record for ${id}: ${v.errors.join('; ')}`);
+      if (!isValidLocationId(id)) {
+        errors.push('Malformed location ID: ' + id);
+        continue;
       }
-      if (expectedIds && !expectedIds.includes(id)) {
-        throw new Error(`Unknown location ID in import: ${id}`);
+      if (expectedSet && !expectedSet.has(id)) {
+        errors.push('Unknown location ID in import: ' + id);
+        continue;
       }
-      newMap.set(id, fixed);
+      const norm = normalizeImportedRecord(id, locations[id]);
+      if (!norm.ok) {
+        errors.push('Invalid record for ' + id + ': ' + norm.errors.join('; '));
+        continue;
+      }
+      parsed.set(id, norm.record);
     }
+    return { ok: errors.length === 0, errors, records: parsed, importedCount: parsed.size };
+  }
 
-    if (expectedIds) {
-      for (const id of expectedIds) {
-        if (!newMap.has(id)) {
-          newMap.set(id, createEmptyRecord(id));
+  loadFromJSON(data, expectedIds, options) {
+    const opts = options || {};
+    const mode = opts.mode === 'replace' ? 'replace' : 'merge';
+    const validated = this.validateImport(data, expectedIds);
+    if (!validated.ok) {
+      throw new Error(validated.errors.join('; '));
+    }
+    if (mode === 'replace') {
+      const newMap = new Map();
+      for (const [id, rec] of validated.records) {
+        newMap.set(id, rec);
+      }
+      if (expectedIds) {
+        for (const id of expectedIds) {
+          if (!newMap.has(id)) newMap.set(id, createEmptyRecord(id));
         }
       }
+      this.records = newMap;
+      return { mode, imported: validated.importedCount, total: this.records.size, preserved: 0 };
     }
-
-    this.records = newMap;
-    return { imported: seen.size, total: this.records.size };
+    let preserved = 0;
+    const importedIds = new Set(validated.records.keys());
+    for (const [id, rec] of validated.records) {
+      this.records.set(id, rec);
+    }
+    if (expectedIds) {
+      for (const id of expectedIds) {
+        if (!this.records.has(id)) {
+          this.records.set(id, createEmptyRecord(id));
+        } else if (!importedIds.has(id)) {
+          preserved++;
+        }
+      }
+    } else {
+      for (const id of this.records.keys()) {
+        if (!importedIds.has(id)) preserved++;
+      }
+    }
+    return { mode, imported: validated.importedCount, total: this.records.size, preserved };
   }
 
   clear() {
@@ -196,14 +274,18 @@ if (typeof window !== 'undefined') {
   window.REGISTRY_STATUSES = STATUSES;
   window.createEmptyRecord = createEmptyRecord;
   window.validateRecord = validateRecord;
+  window.isValidLocationId = isValidLocationId;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     SCHEMA_VERSION,
     STATUSES,
+    LOCATION_ID_RE,
     createEmptyRecord,
     validateRecord,
+    isValidLocationId,
+    normalizeImportedRecord,
     PlacementRegistry
   };
 }
